@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Visor de Remesas SEPA</title>
+<style>
+  :root {
+    --bg: #f8f6f1;
+    --surface: #ffffff;
+    --surface2: #f2efe8;
+    --border: #e0dbd0;
+    --border2: #ccc8bc;
+    --text: #1a1814;
+    --text2: #6b6760;
+    --text3: #9c9890;
+    --accent: #2d5a9e;
+    --accent-bg: #e8eef8;
+    --green: #1a6b3a;
+    --green-bg: #e6f4ec;
+    --red: #9e2b1a;
+    --red-bg: #f9ebe8;
+    --amber: #7a4f00;
+    --amber-bg: #fdf3e0;
+    --tag-bg: #ebe8e0;
+    --font: 'Georgia', serif;
+    --font-ui: 'Helvetica Neue', Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1814;
+      --surface: #242118;
+      --surface2: #2e2b24;
+      --border: #3a3730;
+      --border2: #4a4740;
+      --text: #f0ece4;
+      --text2: #a09c94;
+      --text3: #6b6760;
+      --accent: #7aaddd;
+      --accent-bg: #1a2a3a;
+      --green: #6abe8a;
+      --green-bg: #0f2a1a;
+      --red: #e07060;
+      --red-bg: #2a100c;
+      --amber: #e0b060;
+      --amber-bg: #2a1e08;
+      --tag-bg: #2e2b24;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-ui);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+  }
+
+  .topbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .topbar-brand {
+    font-family: var(--font);
+    font-size: 18px;
+    color: var(--text);
+    letter-spacing: -0.3px;
+  }
+  .topbar-brand span { color: var(--accent); }
+  .topbar-file {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .btn-file {
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 7px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    font-family: var(--font-ui);
+    transition: opacity 0.15s;
+  }
+  .btn-file:hover { opacity: 0.85; }
+  .filename-tag {
+    font-size: 12px;
+    color: var(--text2);
+    background: var(--tag-bg);
+    padding: 4px 10px;
+    border-radius: 4px;
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .main { max-width: 1280px; margin: 0 auto; padding: 24px; }
+
+  .drop-zone {
+    border: 2px dashed var(--border2);
+    border-radius: 12px;
+    padding: 64px 24px;
+    text-align: center;
+    color: var(--text2);
+    background: var(--surface);
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    margin-bottom: 24px;
+  }
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--accent);
+    background: var(--accent-bg);
+  }
+  .drop-zone-icon { font-size: 48px; margin-bottom: 12px; }
+  .drop-zone h2 { font-size: 18px; margin-bottom: 6px; color: var(--text); font-weight: 500; }
+  .drop-zone p { font-size: 13px; }
+
+  /* Stats bar */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .stat-label { font-size: 11px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 4px; }
+  .stat-value { font-size: 24px; font-weight: 600; color: var(--text); }
+  .stat-value.ok { color: var(--green); }
+  .stat-value.warn { color: var(--amber); }
+  .stat-value.bad { color: var(--red); }
+  .stat-sub { font-size: 12px; color: var(--text2); margin-top: 2px; }
+
+  /* Section headers */
+  .section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    user-select: none;
+    background: var(--surface2);
+  }
+  .section-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-toggle { color: var(--text2); font-size: 16px; transition: transform 0.2s; }
+  .section-toggle.open { transform: rotate(180deg); }
+  .section-body { padding: 18px; display: none; }
+  .section-body.open { display: block; }
+
+  /* KV grid for header info */
+  .kv-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+  }
+  .kv-row {
+    display: contents;
+  }
+  .kv-key, .kv-val {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .kv-key { color: var(--text2); padding-right: 16px; }
+  .kv-val { font-weight: 500; color: var(--text); }
+  .kv-row:last-child .kv-key,
+  .kv-row:last-child .kv-val { border-bottom: none; }
+
+  /* Validation alerts */
+  .alerts { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+  .alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 11px 14px;
+    border-radius: 7px;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .alert.ok { background: var(--green-bg); color: var(--green); }
+  .alert.warn { background: var(--amber-bg); color: var(--amber); }
+  .alert.bad { background: var(--red-bg); color: var(--red); }
+  .alert-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+
+  /* Search + filters */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .search-input {
+    flex: 1;
+    min-width: 200px;
+    padding: 7px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 13px;
+    font-family: var(--font-ui);
+    outline: none;
+  }
+  .search-input:focus { border-color: var(--accent); }
+  .select-filter {
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 13px;
+    font-family: var(--font-ui);
+    cursor: pointer;
+    outline: none;
+  }
+  .count-badge {
+    font-size: 12px;
+    color: var(--text2);
+    white-space: nowrap;
+    margin-left: auto;
+  }
+
+  /* Transactions table */
+  .table-wrapper { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+  thead th {
+    text-align: left;
+    padding: 9px 10px;
+    border-bottom: 2px solid var(--border);
+    color: var(--text2);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    background: var(--surface2);
+    position: sticky;
+    top: 56px;
+  }
+  thead th:hover { color: var(--accent); }
+  thead th .sort-arrow { opacity: 0.4; font-size: 10px; margin-left: 3px; }
+  thead th.sorted .sort-arrow { opacity: 1; color: var(--accent); }
+  tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.1s;
+  }
+  tbody tr:hover { background: var(--surface2); }
+  tbody td { padding: 9px 10px; color: var(--text); vertical-align: middle; }
+  tbody td.mono { font-family: 'Courier New', monospace; font-size: 11.5px; }
+  tbody td.muted { color: var(--text2); }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+  }
+  .badge-warn { background: var(--amber-bg); color: var(--amber); }
+  .badge-ok { background: var(--green-bg); color: var(--green); }
+
+  /* BIC distribution */
+  .bic-list { display: flex; flex-wrap: wrap; gap: 8px; }
+  .bic-pill {
+    background: var(--tag-bg);
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-size: 12px;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .bic-count {
+    background: var(--surface);
+    border-radius: 10px;
+    padding: 1px 7px;
+    font-size: 11px;
+    color: var(--text2);
+    font-weight: 600;
+  }
+
+  /* Duplicate warning highlight */
+  tr.dup-iban td { background: rgba(158, 43, 26, 0.05); }
+  tr.dup-iban:hover td { background: rgba(158, 43, 26, 0.08); }
+
+  .pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+  }
+  .page-btn {
+    padding: 5px 10px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 12px;
+    font-family: var(--font-ui);
+    transition: background 0.1s;
+  }
+  .page-btn:hover:not(:disabled) { background: var(--surface2); }
+  .page-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
+  .page-btn:disabled { opacity: 0.4; cursor: default; }
+  .page-info { font-size: 12px; color: var(--text2); }
+
+  #fileInput { display: none; }
+
+  .iban-country { color: var(--accent); font-weight: 600; }
+
+  .empty-state {
+    text-align: center;
+    padding: 40px;
+    color: var(--text2);
+    font-size: 14px;
+  }
+
+  .progress-bar-wrap {
+    background: var(--border);
+    border-radius: 4px;
+    height: 4px;
+    margin-top: 6px;
+    overflow: hidden;
+    width: 100%;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    background: var(--accent);
+    transition: width 0.3s;
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-brand">Visor de <span>Remesas</span> SEPA</div>
+  <div class="topbar-file">
+    <span class="filename-tag" id="filenameTag">Ningún archivo cargado</span>
+    <button class="btn-file" onclick="document.getElementById('fileInput').click()">📂 Abrir XML</button>
+    <input type="file" id="fileInput" accept=".xml,text/xml,application/xml">
+  </div>
+</div>
+
+<div class="main">
+
+  <div class="drop-zone" id="dropZone">
+    <div class="drop-zone-icon">📄</div>
+    <h2>Arrastra tu remesa SEPA aquí</h2>
+    <p>O haz clic en "Abrir XML" arriba. Formatos: pain.008 (adeudo directo) y pain.001 (transferencias)</p>
+  </div>
+
+  <div id="content" style="display:none">
+
+    <div class="alerts" id="alerts"></div>
+
+    <div class="stats-grid" id="statsGrid"></div>
+
+    <!-- Cabecera -->
+    <div class="section" id="secHeader">
+      <div class="section-header" onclick="toggleSection('secHeader')">
+        <div class="section-title">📋 Datos de la remesa</div>
+        <div class="section-toggle open" id="secHeader-arrow">▼</div>
+      </div>
+      <div class="section-body open" id="secHeader-body">
+        <div class="kv-grid" id="headerKV"></div>
+      </div>
+    </div>
+
+    <!-- Validaciones -->
+    <div class="section" id="secValidation">
+      <div class="section-header" onclick="toggleSection('secValidation')">
+        <div class="section-title">✅ Validaciones</div>
+        <div class="section-toggle open" id="secValidation-arrow">▼</div>
+      </div>
+      <div class="section-body open" id="secValidation-body">
+        <div id="validationList"></div>
+      </div>
+    </div>
+
+    <!-- Distribución por entidades -->
+    <div class="section" id="secBIC">
+      <div class="section-header" onclick="toggleSection('secBIC')">
+        <div class="section-title">🏦 Entidades bancarias</div>
+        <div class="section-toggle" id="secBIC-arrow">▼</div>
+      </div>
+      <div class="section-body" id="secBIC-body">
+        <div class="bic-list" id="bicList"></div>
+      </div>
+    </div>
+
+    <!-- Transacciones -->
+    <div class="section" id="secTxn">
+      <div class="section-header" onclick="toggleSection('secTxn')">
+        <div class="section-title">📝 Transacciones</div>
+        <div class="section-toggle open" id="secTxn-arrow">▼</div>
+      </div>
+      <div class="section-body open" id="secTxn-body">
+        <div class="toolbar">
+          <input class="search-input" type="text" id="searchBox" placeholder="Buscar por nombre, IBAN, mandato, BIC…" oninput="applyFilters()">
+          <select class="select-filter" id="filterBIC" onchange="applyFilters()">
+            <option value="">Todas las entidades</option>
+          </select>
+          <select class="select-filter" id="filterIssues" onchange="applyFilters()">
+            <option value="">Todos</option>
+            <option value="dup">Solo duplicados IBAN</option>
+            <option value="short">Nombre muy corto</option>
+          </select>
+          <span class="count-badge" id="countBadge"></span>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th onclick="sortBy('num')" id="th-num"># <span class="sort-arrow">↕</span></th>
+                <th onclick="sortBy('mandato')" id="th-mandato">Mandato <span class="sort-arrow">↕</span></th>
+                <th onclick="sortBy('nombre')" id="th-nombre">Nombre <span class="sort-arrow">↕</span></th>
+                <th onclick="sortBy('iban')" id="th-iban">IBAN <span class="sort-arrow">↕</span></th>
+                <th onclick="sortBy('bic')" id="th-bic">BIC <span class="sort-arrow">↕</span></th>
+                <th onclick="sortBy('importe')" id="th-importe" style="text-align:right">Importe <span class="sort-arrow">↕</span></th>
+                <th onclick="sortBy('endtoend')" id="th-endtoend">EndToEnd <span class="sort-arrow">↕</span></th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody id="txnTable"></tbody>
+          </table>
+        </div>
+        <div class="pagination" id="pagination"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+let allTxns = [];
+let filteredTxns = [];
+let dupIBANs = new Set();
+let sortKey = 'num';
+let sortDir = 1;
+let currentPage = 1;
+const PAGE_SIZE = 50;
+let headerData = {};
+let bicMap = {};
+
+function getVal(el, tag) {
+  const node = el.getElementsByTagName(tag)[0];
+  return node ? node.textContent.trim() : '';
+}
+
+function parseXML(xmlStr) {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(xmlStr, 'application/xml');
+  if (doc.querySelector('parsererror')) throw new Error('XML inválido');
+
+  const ns = 'urn:iso:std:iso:20022:tech:xsd:pain.008.001.02';
+  const isDD = doc.querySelector('DrctDbtTxInf, CstmrDrctDbtInitn') !== null;
+
+  // Header
+  const grpHdr = doc.querySelector('GrpHdr');
+  const pmtInf = doc.querySelector('PmtInf');
+  const msgId = grpHdr ? getVal(grpHdr, 'MsgId') : '';
+  const creDt = grpHdr ? getVal(grpHdr, 'CreDtTm') : '';
+  const nbOfTxsHdr = grpHdr ? parseInt(getVal(grpHdr, 'NbOfTxs')) || 0 : 0;
+  const ctrlSumHdr = grpHdr ? parseFloat(getVal(grpHdr, 'CtrlSum')) || 0 : 0;
+  const initgNm = doc.querySelector('InitgPty > Nm') ? doc.querySelector('InitgPty > Nm').textContent.trim() : '';
+  const initgId = doc.querySelector('InitgPty Othr > Id') ? doc.querySelector('InitgPty Othr > Id').textContent.trim() : '';
+
+  const pmtMtd = pmtInf ? getVal(pmtInf, 'PmtMtd') : '';
+  const seqTp = pmtInf ? getVal(pmtInf, 'SeqTp') : '';
+  const reqDate = pmtInf ? getVal(pmtInf, 'ReqdColltnDt') || getVal(pmtInf, 'ReqdExctnDt') : '';
+  const cdtrNm = pmtInf ? getVal(pmtInf, 'Cdtr > Nm') || '' : '';
+  const cdtrIBAN = pmtInf ? (pmtInf.querySelector('CdtrAcct IBAN') ? pmtInf.querySelector('CdtrAcct IBAN').textContent.trim() : '') : '';
+  const cdtrBIC = pmtInf ? (pmtInf.querySelector('CdtrAgt BIC') ? pmtInf.querySelector('CdtrAgt BIC').textContent.trim() : '') : '';
+  const cdtrSchId = pmtInf ? (pmtInf.querySelector('CdtrSchmeId Othr > Id') ? pmtInf.querySelector('CdtrSchmeId Othr > Id').textContent.trim() : '') : '';
+  const svcLvl = pmtInf ? getVal(pmtInf, 'SvcLvl > Cd') : '';
+  const lclInstrm = pmtInf ? getVal(pmtInf, 'LclInstrm > Cd') : '';
+
+  headerData = { msgId, creDt, nbOfTxsHdr, ctrlSumHdr, initgNm, initgId, pmtMtd, seqTp, reqDate, cdtrNm, cdtrIBAN, cdtrBIC, cdtrSchId, svcLvl, lclInstrm };
+
+  // Transactions
+  const txnEls = doc.querySelectorAll('DrctDbtTxInf');
+  const txns = [];
+
+  txnEls.forEach((t, i) => {
+    const endToEnd = getVal(t, 'EndToEndId');
+    const importe = parseFloat(getVal(t, 'InstdAmt')) || 0;
+    const mandato = t.querySelector('MndtRltdInf > MndtId') ? t.querySelector('MndtRltdInf > MndtId').textContent.trim() : '';
+    const dtSgntr = t.querySelector('MndtRltdInf > DtOfSgntr') ? t.querySelector('MndtRltdInf > DtOfSgntr').textContent.trim() : '';
+    const bic = t.querySelector('DbtrAgt BIC') ? t.querySelector('DbtrAgt BIC').textContent.trim() : '';
+    const nombre = t.querySelector('Dbtr > Nm') ? t.querySelector('Dbtr > Nm').textContent.trim() : '';
+    const iban = t.querySelector('DbtrAcct IBAN') ? t.querySelector('DbtrAcct IBAN').textContent.trim() : '';
+    const concepto = getVal(t, 'Ustrd');
+
+    txns.push({ num: i+1, endToEnd, importe, mandato, dtSgntr, bic, nombre, iban, concepto });
+  });
+
+  return { txns, nbOfTxsHdr, ctrlSumHdr };
+}
+
+function detectDuplicates(txns) {
+  const ibanCount = {};
+  txns.forEach(t => { ibanCount[t.iban] = (ibanCount[t.iban] || 0) + 1; });
+  dupIBANs = new Set(Object.entries(ibanCount).filter(([,c]) => c > 1).map(([k]) => k));
+}
+
+function buildBICMap(txns) {
+  bicMap = {};
+  txns.forEach(t => { bicMap[t.bic] = (bicMap[t.bic] || 0) + 1; });
+}
+
+function renderHeader() {
+  const d = headerData;
+  const kv = [
+    ['Mensaje ID', d.msgId],
+    ['Fecha de creación', d.creDt],
+    ['Iniciador', d.initgNm],
+    ['Identificador', d.initgId],
+    ['Acreedor', d.cdtrNm],
+    ['IBAN acreedor', d.cdtrIBAN],
+    ['BIC acreedor', d.cdtrBIC],
+    ['Identificador SEPA acreedor', d.cdtrSchId],
+    ['Método de pago', d.pmtMtd === 'DD' ? 'DD — Adeudo Directo' : d.pmtMtd],
+    ['Tipo secuencia', d.seqTp],
+    ['Nivel de servicio', d.svcLvl],
+    ['Instrumento local', d.lclInstrm],
+    ['Fecha de cobro solicitada', d.reqDate],
+    ['Nº transacciones (cabecera)', d.nbOfTxsHdr.toLocaleString('es')],
+    ['Suma de control (cabecera)', '€' + d.ctrlSumHdr.toFixed(2)],
+  ];
+
+  const html = kv.map(([k, v]) => `<div class="kv-key">${k}</div><div class="kv-val">${v || '<span style="color:var(--text3)">—</span>'}</div>`).join('');
+  document.getElementById('headerKV').innerHTML = html;
+}
+
+function runValidations(txns) {
+  const checks = [];
+  const realSum = txns.reduce((s, t) => s + t.importe, 0);
+  const realCount = txns.length;
+  const { nbOfTxsHdr, ctrlSumHdr } = headerData;
+
+  // Count check
+  if (realCount === nbOfTxsHdr) {
+    checks.push({ type:'ok', msg:`Nº de transacciones correcto: ${realCount.toLocaleString('es')} transacciones (coincide con la cabecera).` });
+  } else {
+    checks.push({ type:'bad', msg:`Discrepancia en nº transacciones: cabecera indica ${nbOfTxsHdr.toLocaleString('es')}, pero se encontraron ${realCount.toLocaleString('es')}.` });
+  }
+
+  // Sum check
+  const diff = Math.abs(realSum - ctrlSumHdr);
+  if (diff < 0.01) {
+    checks.push({ type:'ok', msg:`Suma de control correcta: €${realSum.toFixed(2)} (coincide con la cabecera).` });
+  } else {
+    checks.push({ type:'bad', msg:`Discrepancia en suma de control: cabecera indica €${ctrlSumHdr.toFixed(2)}, suma real €${realSum.toFixed(2)} (diferencia: €${diff.toFixed(2)}).` });
+  }
+
+  // IBAN duplicates
+  if (dupIBANs.size === 0) {
+    checks.push({ type:'ok', msg:`Sin IBANs duplicados. Todos los números de cuenta son únicos.` });
+  } else {
+    const examples = [...dupIBANs].slice(0,3).join(', ');
+    checks.push({ type:'warn', msg:`${dupIBANs.size} IBAN(s) aparecen más de una vez: ${examples}${dupIBANs.size > 3 ? '…' : ''}. Verifica si son correctos (familia, comunidad, etc.).` });
+  }
+
+  // Short names
+  const shortNames = txns.filter(t => t.nombre.length < 4);
+  if (shortNames.length === 0) {
+    checks.push({ type:'ok', msg:`Todos los nombres de deudor tienen longitud razonable (≥ 4 caracteres).` });
+  } else {
+    const ex = shortNames.slice(0,3).map(t => `"${t.nombre}" (#${t.num})`).join(', ');
+    checks.push({ type:'warn', msg:`${shortNames.length} registro(s) con nombre muy corto (< 4 caracteres): ${ex}${shortNames.length > 3 ? '…' : ''}.` });
+  }
+
+  // Missing IBAN
+  const noIBAN = txns.filter(t => !t.iban);
+  if (noIBAN.length > 0) {
+    checks.push({ type:'bad', msg:`${noIBAN.length} transacción(es) sin IBAN de deudor.` });
+  } else {
+    checks.push({ type:'ok', msg:`Todas las transacciones tienen IBAN de deudor.` });
+  }
+
+  // Missing mandato
+  const noMand = txns.filter(t => !t.mandato);
+  if (noMand.length > 0) {
+    checks.push({ type:'bad', msg:`${noMand.length} transacción(es) sin referencia de mandato.` });
+  } else {
+    checks.push({ type:'ok', msg:`Todas las transacciones tienen referencia de mandato.` });
+  }
+
+  // Missing BIC
+  const noBIC = txns.filter(t => !t.bic);
+  if (noBIC.length > 0) {
+    checks.push({ type:'warn', msg:`${noBIC.length} transacción(es) sin BIC de entidad deudora.` });
+  } else {
+    checks.push({ type:'ok', msg:`Todas las transacciones tienen BIC de entidad deudora.` });
+  }
+
+  // Spanish IBAN check
+  const nonES = txns.filter(t => t.iban && !t.iban.startsWith('ES'));
+  if (nonES.length > 0) {
+    checks.push({ type:'warn', msg:`${nonES.length} IBAN(s) no españoles encontrados: ${nonES.slice(0,3).map(t=>t.iban).join(', ')}${nonES.length > 3 ? '…' : ''}.` });
+  } else {
+    checks.push({ type:'ok', msg:`Todos los IBANs de deudores son españoles (ES).` });
+  }
+
+  // Same IBAN as creditor
+  const sameAsCred = txns.filter(t => t.iban && headerData.cdtrIBAN && t.iban === headerData.cdtrIBAN);
+  if (sameAsCred.length > 0) {
+    checks.push({ type:'bad', msg:`⚠️ ${sameAsCred.length} transacción(es) tienen el MISMO IBAN que el acreedor. Revisa urgentemente.` });
+  }
+
+  return checks;
+}
+
+function renderValidations(checks) {
+  const icons = { ok: '✓', warn: '⚠', bad: '✕' };
+  document.getElementById('validationList').innerHTML = `<div class="alerts">${
+    checks.map(c => `<div class="alert ${c.type}"><span class="alert-icon">${icons[c.type]}</span><span>${c.msg}</span></div>`).join('')
+  }</div>`;
+}
+
+function renderStats(txns) {
+  const total = txns.reduce((s, t) => s + t.importe, 0);
+  const realCount = txns.length;
+  const bicCount = Object.keys(bicMap).length;
+  const dupCount = dupIBANs.size;
+  const shortCount = txns.filter(t => t.nombre.length < 4).length;
+
+  const countMatch = realCount === headerData.nbOfTxsHdr;
+  const sumMatch = Math.abs(total - headerData.ctrlSumHdr) < 0.01;
+
+  document.getElementById('statsGrid').innerHTML = `
+    <div class="stat-card">
+      <div class="stat-label">Transacciones</div>
+      <div class="stat-value ${countMatch ? 'ok' : 'bad'}">${realCount.toLocaleString('es')}</div>
+      <div class="stat-sub">Cabecera: ${headerData.nbOfTxsHdr.toLocaleString('es')}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Importe total</div>
+      <div class="stat-value ${sumMatch ? 'ok' : 'bad'}">€${total.toLocaleString('es', {minimumFractionDigits:2, maximumFractionDigits:2})}</div>
+      <div class="stat-sub">Control: €${headerData.ctrlSumHdr.toLocaleString('es', {minimumFractionDigits:2, maximumFractionDigits:2})}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Importe medio</div>
+      <div class="stat-value">${realCount ? '€' + (total/realCount).toLocaleString('es', {minimumFractionDigits:2, maximumFractionDigits:2}) : '—'}</div>
+      <div class="stat-sub">Fecha cobro: ${headerData.reqDate || '—'}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Entidades (BIC)</div>
+      <div class="stat-value">${bicCount}</div>
+      <div class="stat-sub">Distintas entidades deudoras</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">IBANs duplicados</div>
+      <div class="stat-value ${dupCount > 0 ? 'warn' : 'ok'}">${dupCount}</div>
+      <div class="stat-sub">${dupCount > 0 ? 'Revisar posibles errores' : 'Sin duplicados'}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Alertas nombre</div>
+      <div class="stat-value ${shortCount > 0 ? 'warn' : 'ok'}">${shortCount}</div>
+      <div class="stat-sub">${shortCount > 0 ? 'Nombres muy cortos' : 'Sin alertas'}</div>
+    </div>
+  `;
+}
+
+function renderBIC() {
+  const sorted = Object.entries(bicMap).sort((a,b) => b[1]-a[1]);
+  const total = allTxns.length;
+  document.getElementById('bicList').innerHTML = sorted.map(([bic, count]) => {
+    const pct = (count / total * 100).toFixed(0);
+    return `<div class="bic-pill">
+      <span>${bic}</span>
+      <span class="bic-count">${count}</span>
+      <div style="width:60px">
+        <div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${pct}%"></div></div>
+      </div>
+      <span style="font-size:11px;color:var(--text2)">${pct}%</span>
+    </div>`;
+  }).join('');
+
+  // Populate BIC filter
+  const sel = document.getElementById('filterBIC');
+  sel.innerHTML = '<option value="">Todas las entidades</option>' +
+    sorted.map(([bic]) => `<option value="${bic}">${bic}</option>`).join('');
+}
+
+function applyFilters() {
+  const q = document.getElementById('searchBox').value.toLowerCase().trim();
+  const bicF = document.getElementById('filterBIC').value;
+  const issueF = document.getElementById('filterIssues').value;
+
+  filteredTxns = allTxns.filter(t => {
+    if (q && !(
+      t.nombre.toLowerCase().includes(q) ||
+      t.iban.toLowerCase().includes(q) ||
+      t.mandato.toLowerCase().includes(q) ||
+      t.bic.toLowerCase().includes(q) ||
+      t.endToEnd.toLowerCase().includes(q)
+    )) return false;
+    if (bicF && t.bic !== bicF) return false;
+    if (issueF === 'dup' && !dupIBANs.has(t.iban)) return false;
+    if (issueF === 'short' && t.nombre.length >= 4) return false;
+    return true;
+  });
+
+  currentPage = 1;
+  renderTable();
+}
+
+function sortBy(key) {
+  if (sortKey === key) sortDir = -sortDir;
+  else { sortKey = key; sortDir = 1; }
+  document.querySelectorAll('thead th').forEach(th => th.classList.remove('sorted'));
+  const th = document.getElementById('th-' + key);
+  if (th) {
+    th.classList.add('sorted');
+    th.querySelector('.sort-arrow').textContent = sortDir === 1 ? '↑' : '↓';
+  }
+  renderTable();
+}
+
+function renderTable() {
+  const sorted = [...filteredTxns].sort((a,b) => {
+    let av = a[sortKey], bv = b[sortKey];
+    if (typeof av === 'string') av = av.toLowerCase();
+    if (typeof bv === 'string') bv = bv.toLowerCase();
+    return av < bv ? -sortDir : av > bv ? sortDir : 0;
+  });
+
+  const total = sorted.length;
+  const pages = Math.ceil(total / PAGE_SIZE);
+  currentPage = Math.min(currentPage, Math.max(1, pages));
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const page = sorted.slice(start, start + PAGE_SIZE);
+
+  document.getElementById('countBadge').textContent = `${total.toLocaleString('es')} de ${allTxns.length.toLocaleString('es')} transacciones`;
+
+  const tbody = document.getElementById('txnTable');
+  if (page.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="8" class="empty-state">Sin resultados para los filtros actuales.</td></tr>`;
+  } else {
+    tbody.innerHTML = page.map(t => {
+      const isDup = dupIBANs.has(t.iban);
+      const isShort = t.nombre.length < 4;
+      const ibanFmt = t.iban ? `<span class="iban-country">${t.iban.slice(0,2)}</span>${t.iban.slice(2)}` : '—';
+      const badge = isDup ? `<span class="badge badge-warn">IBAN ×${countIBAN(t.iban)}</span>` :
+                    isShort ? `<span class="badge badge-warn">Nombre corto</span>` :
+                    `<span class="badge badge-ok">OK</span>`;
+      return `<tr class="${isDup ? 'dup-iban' : ''}">
+        <td class="muted" style="width:42px">${t.num}</td>
+        <td class="mono" style="width:100px">${t.mandato || '—'}</td>
+        <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${t.nombre}">${t.nombre || '—'}</td>
+        <td class="mono" style="font-size:11px">${ibanFmt || '—'}</td>
+        <td class="mono" style="width:110px">${t.bic || '—'}</td>
+        <td style="text-align:right;font-weight:500;width:80px">€${t.importe.toFixed(2)}</td>
+        <td class="mono muted" style="font-size:10.5px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${t.endToEnd}">${t.endToEnd.replace('CONGREGRACIONDELAPASIO-','…-') || '—'}</td>
+        <td style="width:120px">${badge}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  renderPagination(pages, total);
+}
+
+function countIBAN(iban) {
+  return allTxns.filter(t => t.iban === iban).length;
+}
+
+function renderPagination(pages, total) {
+  const pg = document.getElementById('pagination');
+  if (pages <= 1) { pg.innerHTML = ''; return; }
+
+  let html = `<button class="page-btn" onclick="goPage(${currentPage-1})" ${currentPage===1?'disabled':''}>‹ Anterior</button>`;
+
+  const range = [];
+  for (let i = 1; i <= pages; i++) {
+    if (i === 1 || i === pages || (i >= currentPage-2 && i <= currentPage+2)) range.push(i);
+    else if (range[range.length-1] !== '…') range.push('…');
+  }
+
+  range.forEach(p => {
+    if (p === '…') html += `<span class="page-info">…</span>`;
+    else html += `<button class="page-btn ${p===currentPage?'active':''}" onclick="goPage(${p})">${p}</button>`;
+  });
+
+  html += `<button class="page-btn" onclick="goPage(${currentPage+1})" ${currentPage===pages?'disabled':''}>Siguiente ›</button>`;
+  html += `<span class="page-info">(${total.toLocaleString('es')} resultados)</span>`;
+  pg.innerHTML = html;
+}
+
+function goPage(p) {
+  currentPage = p;
+  renderTable();
+  document.getElementById('secTxn').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function toggleSection(id) {
+  const body = document.getElementById(id + '-body');
+  const arrow = document.getElementById(id + '-arrow');
+  body.classList.toggle('open');
+  arrow.classList.toggle('open');
+}
+
+function loadXML(xmlStr, filename) {
+  try {
+    const { txns, nbOfTxsHdr, ctrlSumHdr } = parseXML(xmlStr);
+    allTxns = txns;
+    filteredTxns = txns;
+
+    detectDuplicates(txns);
+    buildBICMap(txns);
+
+    document.getElementById('filenameTag').textContent = filename;
+    document.getElementById('dropZone').style.display = 'none';
+    document.getElementById('content').style.display = 'block';
+
+    renderHeader();
+    const checks = runValidations(txns);
+    renderValidations(checks);
+    renderStats(txns);
+    renderBIC();
+    applyFilters();
+
+    // Top alerts
+    const problems = checks.filter(c => c.type === 'bad').length;
+    const warns = checks.filter(c => c.type === 'warn').length;
+    let ahtml = '';
+    if (problems === 0 && warns === 0) {
+      ahtml = `<div class="alert ok"><span class="alert-icon">✓</span><span>Remesa correcta. Todos los controles superados sin errores ni advertencias.</span></div>`;
+    } else if (problems > 0) {
+      ahtml = `<div class="alert bad"><span class="alert-icon">✕</span><span><strong>${problems} error(es) crítico(s)</strong> detectado(s). Revisa las validaciones antes de presentar esta remesa.</span></div>`;
+    } else {
+      ahtml = `<div class="alert warn"><span class="alert-icon">⚠</span><span><strong>${warns} advertencia(s)</strong> detectada(s). La remesa es presentable pero revisa los avisos.</span></div>`;
+    }
+    document.getElementById('alerts').innerHTML = ahtml;
+
+  } catch(e) {
+    alert('Error al leer el archivo: ' + e.message);
+  }
+}
+
+// File input
+document.getElementById('fileInput').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => loadXML(ev.target.result, file.name);
+  reader.readAsText(file, 'UTF-8');
+  e.target.value = '';
+});
+
+// Drop zone
+const dz = document.getElementById('dropZone');
+dz.addEventListener('click', () => document.getElementById('fileInput').click());
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+dz.addEventListener('drop', e => {
+  e.preventDefault();
+  dz.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => loadXML(ev.target.result, file.name);
+  reader.readAsText(file, 'UTF-8');
+});
+</script>
+</body>
+</html>
